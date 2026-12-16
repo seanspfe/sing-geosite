@@ -1,0 +1,9 @@
+# 自有规则清单（tag: seanspfe）
+# 带 @direct @tencent 的条目同时生成 seanspfe@direct.srs 和 seanspfe@tencent.srs
+
+lightvela.com          @direct @tencent
+skillhub.cn            @direct @tencent
+tat-tc.tencent.cn      @direct @tencent
+rmonitor.qq.com        @direct @tencent
+yun-hl.3g.qq.com       @direct @tencent
+dnspod.cloud.tencent.com @direct @tencent
