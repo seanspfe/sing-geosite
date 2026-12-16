@@ -1,0 +1,40 @@
+# =====================================================================
+# 格式示例清单。本文件只作语法参照，可以随时删除（删掉后这些演示 tag 就不会再出现在产物里）。
+# 文件名 = tag 名，所以本文件生成 geosite-example.srs；
+# 带 @attr 的条目还会额外生成 geosite-example@<attr>.srs。
+# =====================================================================
+
+# ── 基础条目类型 ─────────────────────────────────────────────
+
+# domain（默认，不写前缀）：匹配 example.com 自身及所有子域
+example.com
+
+# full：只精确匹配该主机名，不含子域
+full:www.example.net
+
+# keyword：域名任意位置包含该子串即命中
+keyword:doubleclick
+
+# regexp：正则匹配
+regexp:^ad[0-9]+\.example\.org$
+
+# ── 属性标记 @attr ──────────────────────────────────────────
+# 带属性的条目仍然保留在 example 里，同时会进入 example@ads / example@cn 等子 tag
+
+ads.example.com @ads
+cn.example.com @cn
+full:tracker.example.net @ads @tracker
+
+# ── 归属 &AFFILIATION ───────────────────────────────────────
+# 把该条目同时放进名为 AFFILIATION 的另一个 tag（会生成 geosite-example-aff）
+affiliation.example.com &example-aff
+
+# ── 条件并入 include ────────────────────────────────────────
+# 不带条件：并入 example-extra 的全部条目
+include:example-extra
+
+# 只并入 example-extra 中带 @ads 的条目
+include:example-extra @ads
+
+# 只并入 example-extra 中不带 @ads 的条目
+include:example-extra @-ads

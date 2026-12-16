@@ -30,7 +30,7 @@ example.com @ads           # 打 @ads 属性，会同时生成 <tag>@ads 这个 
 example.com &AFFILIATION   # 同时把该条目加进 AFFILIATION 这个 tag
 ```
 
-`data/google` 是上游真实清单的原样拷贝，作为格式样板参照，可随时删除。
+`data/example` 与 `data/example-extra` 是格式示例（覆盖上面全部语法：domain/full/keyword/regexp/@attr/多属性/& affiliation/include 与 include 属性筛选），只作参照，可随时删除。
 
 `geolocation-cn` 存在时会被合并进 `cn`（并追加 `.cn` 后缀规则）；名称为
 `category-*-cn` 的 tag 也会被合并进 `geolocation-cn`。不维护这些也可以，
