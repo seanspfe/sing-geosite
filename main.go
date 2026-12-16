@@ -458,7 +458,9 @@ func runLocal() error {
 	log.Info("data hash: ", hash[:8])
 	if os.Getenv("NO_SKIP") != "true" {
 		latest, err := latestSelfReleaseTag()
-		if err == nil && strings.HasSuffix(latest, "-"+hash[:8]) {
+		if err != nil {
+			log.Warn("skip check failed: ", err)
+		} else if strings.HasSuffix(latest, "-"+hash[:8]) {
 			log.Info("already latest: ", latest)
 			setActionOutput("skip", "true")
 			return nil
