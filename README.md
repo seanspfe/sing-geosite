@@ -50,7 +50,7 @@ example.com &AFFILIATION   # 同时把该条目加进 AFFILIATION 这个 tag
     "tag": "cn",
     "type": "remote",
     "format": "binary",
-    "url": "https://raw.githubusercontent.com/<user>/sing-geosite/rule-set/geosite-cn.srs",
+    "url": "https://raw.githubusercontent.com/seanspfe/sing-geosite/rule-set/geosite-cn.srs",
     "update_interval": "1d"
   }
 ]
@@ -58,9 +58,9 @@ example.com &AFFILIATION   # 同时把该条目加进 AFFILIATION 这个 tag
 
 固定链接：
 
-- 最新资产：`https://github.com/<user>/sing-geosite/releases/latest/download/geosite.db`
-- 最新资产（cn）：`https://github.com/<user>/sing-geosite/releases/latest/download/geosite-cn.db`
-- 单个 tag：`https://raw.githubusercontent.com/<user>/sing-geosite/rule-set/geosite-<tag>.srs`
+- 最新资产：`https://github.com/seanspfe/sing-geosite/releases/latest/download/geosite.db`
+- 最新资产（cn）：`https://github.com/seanspfe/sing-geosite/releases/latest/download/geosite-cn.db`
+- 单个 tag：`https://raw.githubusercontent.com/seanspfe/sing-geosite/rule-set/geosite-<tag>.srs`
 
 ## 重新启用上游
 
