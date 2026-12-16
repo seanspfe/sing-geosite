@@ -2,15 +2,18 @@ package main
 
 import (
 	"bufio"
-	"context"
+	// "context" // upstream only (kept for reference)
 	"crypto/sha256"
 	"encoding/hex"
-	"io"
+	"encoding/json"
+	"fmt"
+	// "io" // upstream only (kept for reference)
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/sagernet/sing-box/common/geosite"
 	"github.com/sagernet/sing-box/common/srs"
@@ -20,11 +23,15 @@ import (
 	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 
-	"github.com/google/go-github/v45/github"
+	// "github.com/google/go-github/v45/github" // upstream only (kept for reference)
 	"github.com/v2fly/v2ray-core/v5/app/router/routercommon"
 	"google.golang.org/protobuf/proto"
 )
 
+/*
+// Disabled: upstream (v2fly/domain-list-community) fetcher, kept for reference.
+// To re-enable the upstream path, uncomment this block, the github import above,
+// and release() at the bottom of this file.
 var githubClient *github.Client
 
 func init() {
@@ -85,13 +92,20 @@ func download(release *github.RepositoryRelease) ([]byte, error) {
 	}
 	return data, nil
 }
+*/
 
+// parse decodes an upstream-style protobuf geosite list.
+// Kept for reference; the local pipeline calls parseList directly.
 func parse(vGeositeData []byte) (map[string][]geosite.Item, error) {
 	vGeositeList := routercommon.GeoSiteList{}
 	err := proto.Unmarshal(vGeositeData, &vGeositeList)
 	if err != nil {
 		return nil, err
 	}
+	return parseList(&vGeositeList)
+}
+
+func parseList(vGeositeList *routercommon.GeoSiteList) (map[string][]geosite.Item, error) {
 	domainMap := make(map[string][]geosite.Item)
 	for _, vGeositeEntry := range vGeositeList.Entry {
 		code := strings.ToLower(vGeositeEntry.CountryCode)
@@ -295,12 +309,8 @@ func mergeTags(data map[string][]geosite.Item) {
 	println("merged cn categories: " + strings.Join(cnCodeList, ","))
 }
 
-func generate(release *github.RepositoryRelease, output string, cnOutput string, ruleSetOutput string, ruleSetUnstableOutput string) error {
-	vData, err := download(release)
-	if err != nil {
-		return err
-	}
-	domainMap, err := parse(vData)
+func generate(vList *routercommon.GeoSiteList, output string, cnOutput string, ruleSetOutput string, ruleSetUnstableOutput string) error {
+	domainMap, err := parseList(vList)
 	if err != nil {
 		return err
 	}
@@ -394,9 +404,19 @@ func generate(release *github.RepositoryRelease, output string, cnOutput string,
 }
 
 func setActionOutput(name string, content string) {
+	if outputPath := os.Getenv("GITHUB_OUTPUT"); outputPath != "" {
+		file, err := os.OpenFile(outputPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err == nil {
+			fmt.Fprintf(file, "%s=%s\n", name, content)
+			file.Close()
+			return
+		}
+	}
 	os.Stdout.WriteString("::set-output name=" + name + "::" + content + "\n")
 }
 
+/*
+// Disabled: upstream release flow (v2fly/domain-list-community -> release).
 func release(source string, destination string, output string, cnOutput string, ruleSetOutput string, ruleSetOutputUnstable string) error {
 	sourceRelease, err := fetch(source)
 	if err != nil {
@@ -419,17 +439,101 @@ func release(source string, destination string, output string, cnOutput string, 
 	setActionOutput("tag", *sourceRelease.Name)
 	return nil
 }
+*/
+
+const localDataDir = "data"
 
 func main() {
-	err := release(
-		"v2fly/domain-list-community",
-		"sagernet/sing-geosite",
-		"geosite.db",
-		"geosite-cn.db",
-		"rule-set",
-		"rule-set-unstable",
-	)
+	err := runLocal()
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+func runLocal() error {
+	hash, err := hashDataDir(localDataDir)
+	if err != nil {
+		return err
+	}
+	log.Info("data hash: ", hash[:8])
+	if os.Getenv("NO_SKIP") != "true" {
+		latest, err := latestSelfReleaseTag()
+		if err == nil && strings.HasSuffix(latest, "-"+hash[:8]) {
+			log.Info("already latest: ", latest)
+			setActionOutput("skip", "true")
+			return nil
+		}
+	}
+	vList, err := loadLocalLists(localDataDir)
+	if err != nil {
+		return err
+	}
+	err = generate(vList, "geosite.db", "geosite-cn.db", "rule-set", "rule-set-unstable")
+	if err != nil {
+		return err
+	}
+	tag := time.Now().UTC().Format("20060102150405") + "-" + hash[:8]
+	setActionOutput("tag", tag)
+	return nil
+}
+
+// hashDataDir hashes every file in the data directory so that unchanged
+// input skips the rebuild.
+func hashDataDir(dir string) (string, error) {
+	dirEntries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	for _, dirEntry := range dirEntries {
+		if dirEntry.IsDir() || strings.HasPrefix(dirEntry.Name(), ".") {
+			continue
+		}
+		names = append(names, dirEntry.Name())
+	}
+	sort.Strings(names)
+	h := sha256.New()
+	for _, name := range names {
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return "", err
+		}
+		h.Write([]byte(name))
+		h.Write([]byte{0})
+		h.Write(content)
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// latestSelfReleaseTag returns the tag of this repository's latest release,
+// used to decide whether the generated database is already up to date.
+func latestSelfReleaseTag() (string, error) {
+	repo := os.Getenv("GITHUB_REPOSITORY")
+	if repo == "" {
+		return "", E.New("GITHUB_REPOSITORY is not set")
+	}
+	request, err := http.NewRequest(http.MethodGet, "https://api.github.com/repos/"+repo+"/releases/latest", nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("Accept", "application/vnd.github+json")
+	if token := os.Getenv("GITHUB_TOKEN"); token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "", E.New("github api returned ", response.Status)
+	}
+	var release struct {
+		TagName string `json:"tag_name"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&release); err != nil {
+		return "", err
+	}
+	return release.TagName, nil
 }

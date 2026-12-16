@@ -3,6 +3,18 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 0 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - 'data/**'
+      - 'main.go'
+      - 'locallist.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/release.yaml'
+permissions:
+  contents: write
 jobs:
   build:
     name: Build

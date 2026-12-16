@@ -1,8 +1,10 @@
 name: Build
 on:
-  push:
-    branches:
-      - main
+  # Disabled: pushing to main is now handled by Release workflow.
+  # push:
+  #   branches:
+  #     - main
+  workflow_dispatch:
 jobs:
   build:
     name: Build
